@@ -1,94 +1,159 @@
-import { renderSolid } from "@content/utils/renderLifecycle";
 import { getPref } from "@content/settings";
-import { fontSizeClass } from "@content/utils/fontSize";
+import { renderSolid } from "@content/utils/renderLifecycle";
 import type { JSX } from "solid-js";
 
-const IconElement = (): JSX.Element => {
+/*
+ * 2025年以降の X は DM を「XChat」(/i/chat/...) に置き換えており、
+ * 旧 DM ページ (/messages/...) の data-testid は一切存在しない。
+ *
+ * 新しいメッセージ1件の構造 (相手・自分で共通):
+ *
+ *   div[data-testid="message-<UUID>"]      ← justify-content で送信者を判別
+ *   ├── div                                 ← 全幅のオーバーレイ
+ *   └── div                                 ← アイコン + 本文 のラッパー
+ *       ├── div                             ← アイコンのスロット
+ *       │                                      グループ: X がアイコンを入れる
+ *       │                                      1対1   : 空 (0x0) のまま ←ここに差し込む
+ *       └── div                             ← 本文の列
+ *           └── div[role="article"]
+ *               └── div[data-testid="message-text-<UUID>"]
+ *
+ * ラッパーには常に 8px のギャップが確保されているため、
+ * 空のスロットを埋めるだけでレイアウトはグループチャットと同じになる。
+ */
+
+/** アイコンの一辺の長さ(px)。X がグループチャットで使う値に合わせている。 */
+const ICON_SIZE = 32;
+
+/**
+ * メッセージ本体につく data-testid。
+ * `message-text-` / `message-reaction-button-` / `message-overflow-button-` を除くため、
+ * UUID が続くことを確認する。
+ */
+const MESSAGE_TESTID = /^message-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+interface PartnerInfo {
+    /** アイコン画像の URL */
+    iconURL: string;
+    /** プロフィールページの URL (取得できなければ空文字) */
+    profileURL: string;
+    /** 表示名 (aria-label 用。取得できなければ空文字) */
+    name: string;
+}
+
+const IconElement = (info: PartnerInfo): JSX.Element => {
+    const image = (
+        <img
+            src={info.iconURL}
+            alt="user avatar"
+            draggable={false}
+            style={{ width: "100%", height: "100%", "object-fit": "cover", "border-radius": "9999px" }}
+        />
+    );
+
     return (
-        <div class="css-175oi2r r-obd0qt r-18u37iz TUICOriginalContent TUICDMIconBox">
-            <div class="css-175oi2r" style={{ width: `${fontSizeClass("47", "49", "52", "57", "62")}px` }}></div>
-            <div class="css-175oi2r r-u8s1d r-1d2f490">
-                <div
-                    class="css-175oi2r r-1adg3ll r-bztko3"
-                    style={{ width: `${fontSizeClass("36", "38", "40", "44", "48")}px`, height: `${fontSizeClass("36", "38", "40", "44", "48")}px` }}
-                    data-testid="UserAvatar-Container-unknown"
-                >
-                    <div class="r-1adg3ll r-13qz1uu" style={{ "padding-bottom": "100%" }}></div>
-                    <div class="r-1p0dtai r-1pi2tsx r-u8s1d r-1d2f490 r-ipm5af r-13qz1uu">
-                        <div class="css-175oi2r r-1adg3ll r-1pi2tsx r-13qz1uu r-u8s1d r-1wyvozj r-desppf r-bztko3">
-                            <div class="r-1p0dtai r-1pi2tsx r-u8s1d r-1d2f490 r-ipm5af r-13qz1uu">
-                                <div class="css-175oi2r r-sdzlij r-1udh08x r-u8s1d r-ggadg3 r-8jfcpp" style={{ width: "calc(100% + 4px)", height: "calc(100% + 4px)" }}>
-                                    <a
-                                        href={document.querySelector<HTMLAnchorElement>(`[data-testid="DM_Conversation_Avatar"]:not([data-testid="conversation"] *)`)?.href ?? ""}
-                                        role="link"
-                                        class="css-175oi2r r-1pi2tsx r-13qz1uu r-o7ynqc r-6416eg r-1ny4l3l r-1loqt21"
-                                        style={{ "background-color": "rgba(0, 0, 0, 0)" }}
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            document
-                                                .querySelector<HTMLElement>(
-                                                    `:is([data-testid="DM_Conversation_Avatar"]:not([data-testid="conversation"] *) [data-testid="UserAvatar-Container-unknown"] [role="presentation"] > div+div+div > div > div > div > div,[data-testid="DmScrollerContainer"] [data-testid="UserAvatar-Container-unknown"]:not([href$="/followers_you_follow"] *) [style*="background-image:"])`,
-                                                )
-                                                .click();
-                                        }}
-                                    >
-                                        <div
-                                            class="css-175oi2r r-sdzlij r-1udh08x r-633pao r-u8s1d r-1wyvozj r-desppf"
-                                            style={{ "background-color": "rgb(21, 32, 43)", width: "calc(100% - 4px)", height: "calc(100% - 4px)" }}
-                                        >
-                                            <div class="css-175oi2r r-1adg3ll r-1udh08x">
-                                                <div class="r-1adg3ll r-13qz1uu" style={{ "padding-bottom": "100%" }}></div>
-                                                <div class="r-1p0dtai r-1pi2tsx r-u8s1d r-1d2f490 r-ipm5af r-13qz1uu">
-                                                    <div
-                                                        class="css-175oi2r r-1mlwlqe r-1udh08x r-417010"
-                                                        style={{ position: "absolute", inset: "0px" }}
-                                                        aria-label={document.querySelector<HTMLSpanElement>(`#detail-header div > span:nth-child(1) > span > span:nth-child(1)`)?.textContent}
-                                                    >
-                                                        <div
-                                                            class="css-175oi2r r-1niwhzg r-vvn4in r-u6sd8q r-1p0dtai r-1pi2tsx r-1d2f490 r-u8s1d r-zchlnj r-ipm5af r-13qz1uu r-1wyyakw r-4gszlv TUICDMIconDisplay"
-                                                            style={{
-                                                                "background-image": document.querySelector<HTMLElement>(
-                                                                    `:is([data-testid="DM_Conversation_Avatar"]:not([data-testid="conversation"] *) [data-testid="UserAvatar-Container-unknown"] [role="presentation"] > div+div+div > div > div > div > div,[data-testid="DmScrollerContainer"] [data-testid="UserAvatar-Container-unknown"]:not([href$="/followers_you_follow"] *) [style*="background-image:"])`,
-                                                                ).style.backgroundImage,
-                                                            }}
-                                                        ></div>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <div
+            class="TUICOriginalContent TUICDMIconBox"
+            style={{ width: `${ICON_SIZE}px`, height: `${ICON_SIZE}px`, "flex-shrink": "0", "align-self": "flex-start", "border-radius": "9999px", overflow: "hidden" }}
+        >
+            {info.profileURL
+                ? (
+                        <a
+                            href={info.profileURL}
+                            role="link"
+                            aria-label={info.name}
+                            style={{ display: "flex", width: "100%", height: "100%", "border-radius": "9999px" }}
+                        >
+                            {image}
+                        </a>
+                    )
+                : image}
         </div>
     );
 };
 
-export function dmPage() {
-    if (getPref("dmPage.showIcon")) {
-        if (
-            document.querySelector(
-                `:is([data-testid="DM_Conversation_Avatar"]:not([data-testid="conversation"] *) [data-testid="UserAvatar-Container-unknown"] [role="presentation"] > div+div+div > div > div > div > div,[data-testid="DmScrollerContainer"] [data-testid="UserAvatar-Container-unknown"]:not([href$="/followers_you_follow"] *) [style*="background-image:"])`,
-            )
-        ) {
-            for (const elem of document.querySelectorAll(`[data-testid="messageEntry"]:not([role="button"]):not(.TUICDMIcon)`)) {
-                elem.classList.add("TUICDMIcon");
-                if (elem.parentElement.querySelector(`[data-testid="messageEntry"] > div > div+div+div:not(.TUICDMIconBox)`)) {
-                    continue;
-                }
-                //old Element
-                elem.querySelector("div > div+div+div.TUICDMIconBox")?.remove();
+/** 現在開いているのが「対個人」のチャットかどうか。グループは /i/chat/g<ID> になる。 */
+function isPersonalChat(): boolean {
+    const id = /^\/i\/chat\/([^/]+)/.exec(location.pathname)?.[1];
+    return id != null && !id.startsWith("g");
+}
 
-                const elemParent = elem.parentElement.querySelector(`[data-testid="messageEntry"] > div`);
-                renderSolid(IconElement, elemParent);
-            }
+/** 会話ヘッダー(なければ左の会話一覧)から、相手のアイコンとプロフィールURLを取得する。 */
+function getPartnerInfo(): PartnerInfo | null {
+    const header = document.querySelector(`[data-testid="dm-conversation-header"]`);
+    if (header) {
+        // 対個人のヘッダーには、相手のプロフィールへ飛ぶリンクの中にアイコンが入っている。
+        // グループのヘッダーはアイコンが複数あるうえリンクにならないため、ここで弾かれる。
+        const link = [...header.querySelectorAll<HTMLAnchorElement>("a[href]")].find((elem) => elem.querySelector(`img[alt="user avatar"]`));
+        const icon = link?.querySelector<HTMLImageElement>(`img[alt="user avatar"]`);
+        if (link && icon?.src) {
+            return {
+                iconURL: icon.src,
+                profileURL: link.href,
+                name: header.querySelector(`[data-testid="dm-conversation-username"]`)?.textContent?.trim() ?? "",
+            };
         }
-    } else {
-        document.querySelectorAll(".TUICDMIconBox").forEach((elem) => {
-            elem.remove();
-        });
+    }
+
+    // ヘッダーがまだ描画されていない場合は、左の会話一覧の該当項目から拾う。
+    // URL は /i/chat/<A>-<B>、data-testid は dm-conversation-item-<A>:<B> という対応になっている。
+    const id = /^\/i\/chat\/([^/]+)/.exec(location.pathname)?.[1];
+    if (!id) return null;
+    const item = document.querySelector(`[data-testid="${CSS.escape(`dm-conversation-item-${id.replace("-", ":")}`)}"]`);
+    const icon = item?.querySelector<HTMLImageElement>(`img[alt="user avatar"]`);
+    if (!icon?.src) return null;
+    return { iconURL: icon.src, profileURL: "", name: "" };
+}
+
+/**
+ * メッセージ1件から、アイコンを入れるスロットを取り出す。
+ * 構造が想定と違う場合は null を返し、何もしない。
+ */
+function getIconSlot(message: Element): HTMLElement | null {
+    const article = message.querySelector(`[role="article"]`);
+    const column = article?.parentElement;
+    const wrapper = column?.parentElement;
+    if (!column || !wrapper || wrapper === message) return null;
+
+    const slot = wrapper.firstElementChild;
+    if (!slot || slot === column) return null;
+    return slot as HTMLElement;
+}
+
+/** 自分が送ったメッセージかどうか。X は行の justify-content で左右を出し分けている。 */
+function isOwnMessage(message: Element): boolean {
+    return getComputedStyle(message).justifyContent === "flex-end";
+}
+
+function removeIcons() {
+    for (const elem of document.querySelectorAll(".TUICDMIconBox")) {
+        elem.remove();
+    }
+}
+
+export function dmPage() {
+    if (!getPref("dmPage.showIcon") || !isPersonalChat()) {
+        removeIcons();
+        return;
+    }
+
+    const messages = [...document.querySelectorAll(`[data-testid^="message-"]`)].filter((elem) => MESSAGE_TESTID.test(elem.getAttribute("data-testid") ?? ""));
+    if (messages.length === 0) return;
+
+    let info: PartnerInfo | null = null;
+
+    for (const message of messages) {
+        const slot = getIconSlot(message);
+        // スロットに既に何か入っている場合は触らない。
+        // (差し込み済み、あるいは X 自身がアイコンを入れている場合)
+        if (!slot || slot.childElementCount !== 0) continue;
+        if (isOwnMessage(message)) continue;
+
+        info ??= getPartnerInfo();
+        if (!info) return;
+
+        const partner = info;
+        message.classList.add("TUICDMIcon");
+        renderSolid(() => IconElement(partner), slot);
     }
 }
